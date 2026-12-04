@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+  /* Solo se ve dentro de la app Yo Me Voy instalada y con registro */
+  (function(){var st=false;try{st=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone}catch(e){}
+   var r=null;try{r=JSON.parse(localStorage.getItem("ymv_reg")||"null")}catch(e){}
+   if(!st||!(r&&r.tel)){location.replace("./#mapa-vigo");document.documentElement.style.display="none"}})();
+  </script>
+  <link rel="manifest" href="clientes.webmanifest" />
+  <meta name="theme-color" content="#0D1F3C" />
+  <style>button[onclick^="togglePwaModal"]{display:none!important}
+  .ymv-back{position:fixed;left:10px;bottom:14px;z-index:2000;background:#FFD400;color:#0D1F3C;font:900 14px Inter,sans-serif;border:0;border-radius:22px;padding:10px 16px;box-shadow:0 8px 20px rgba(0,0,0,.35);text-decoration:none}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excursión a Vigo: Día y Luces de Navidad | Viaja con Sergio - Yo Me Voy</title>
+
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" />
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Barra de desplazamiento personalizada */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Marcador tipo Pin estilo Google My Maps */
+    .mymaps-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+    }
+    .mymaps-pin:hover,
+    .mymaps-pin.active-pin {
+      transform: rotate(-45deg) scale(1.24);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.55), 0 8px 18px rgba(0, 0, 0, 0.5);
+      z-index: 1000 !important;
+    }
+    .mymaps-pin-inner {
+      transform: rotate(45deg);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    /* Estilos personalizados para Popups de Leaflet */
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.28), 0 8px 12px -6px rgba(0, 0, 0, 0.18);
+    }
+    .leaflet-popup-content {
+      margin: 0;
+      width: 315px !important;
+      max-width: 85vw;
+    }
+    .leaflet-container a.leaflet-popup-close-button {
+      color: #ffffff;
+      font-size: 20px;
+      padding: 6px 10px;
+      top: 4px;
+      right: 4px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+    .leaflet-container a.leaflet-popup-close-button:hover {
+      color: #fde047;
+    }
+
+    /* Animación suave para brillo navideño */
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    }
+    .cta-pulse {
+      animation: pulseGold 2.4s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen w-screen flex flex-col overflow-hidden">
+
+  <!-- ======================================================================= -->
+  <!-- BARRA SUPERIOR FIJA DE MARCA Y CONVERSIÓN (VIAJA CON SERGIO | YO ME VOY) -->
+  <!-- ======================================================================= -->
+  <header class="bg-gradient-to-r from-red-950 via-red-900 to-slate-900 text-white border-b border-amber-500/30 px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 z-[1005] shrink-0 shadow-lg">
+    <!-- Identidad de marca -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center shrink-0 shadow-md font-extrabold text-base">
+        <i class="fa-solid fa-bus"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-300 truncate">
+            Viaja con Sergio | Yo Me Voy Excursiones
+          </span>
+          <span class="hidden lg:inline-flex items-center gap-1 bg-red-600/80 border border-red-400/40 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
+            <i class="fa-solid fa-snowflake text-amber-200"></i> Especial Navidad Vigo
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-200 truncate">
+          Guía interactiva del viaje en autocar (08:30 – Noche)
+        </p>
+      </div>
+    </div>
+
+    <!-- Botones de Conversión y Ayuda PWA -->
+    <div class="flex items-center gap-1.5 sm:gap-2 ml-auto">
+      <!-- Guía añadir a pantalla de inicio -->
+      <button
+        onclick="togglePwaModal(true)"
+        class="bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 text-[11px] sm:text-xs font-semibold px-2.5 py-2 rounded-xl flex items-center gap-1.5 transition-all active:scale-95"
+        title="Cómo instalar la App en tu móvil"
+      >
+        <i class="fa-solid fa-mobile-screen-button"></i>
+        <span class="hidden md:inline">Instalar App en móvil</span>
+      </button>
+
+      <!-- Botón WhatsApp directo -->
+      <a
+        href="https://wa.me/34614599790?text=Hola%20Sergio,%20quiero%20informaci%C3%B3n%20para%20reservar%20plaza%20en%20la%20excursi%C3%B3n%20a%20Vigo"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 shadow transition-all active:scale-95"
+        title="Contactar con Sergio por WhatsApp"
+      >
+        <i class="fa-brands fa-whatsapp text-sm sm:text-base"></i>
+        <span>614 599 790</span>
+      </a>
+
+      <!-- CTA Principal Descargar App y Reservar -->
+      <a
+        href="./"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="cta-pulse bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 text-[11px] sm:text-xs font-extrabold px-3 sm:px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-md transition-all active:scale-95"
+      >
+        <span>📲 Descargar App y Reservar Plaza</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- CONTENEDOR PRINCIPAL: BARRA LATERAL MY MAPS + MAPA INTERACTIVO          -->
+  <!-- ======================================================================= -->
+  <div class="flex-1 flex flex-col md:flex-row relative overflow-hidden">
+
+    <!-- Botón flotante para abrir el panel cuando está colapsado -->
+    <button
+      id="openSidebarBtn"
+      onclick="toggleSidebar(true)"
+      class="hidden fixed top-[68px] left-3 z-[1001] bg-white hover:bg-slate-50 text-slate-900 font-bold px-3.5 py-2.5 rounded-xl shadow-xl border border-slate-200 flex items-center gap-2 transition-all active:scale-95"
+      title="Abrir itinerario y capas"
+    >
+      <i class="fa-solid fa-layer-group text-red-600"></i>
+      <span class="text-xs sm:text-sm">Ver Itinerario (14 paradas)</span>
+    </button>
+
+    <!-- Panel Lateral Estilo Google My Maps (Drawer en móvil / Sidebar en escritorio) -->
+    <aside
+      id="sidebar"
+      class="fixed md:relative inset-x-0 bottom-0 md:inset-y-0 md:left-0 z-[1002] w-full md:w-[410px] h-[78vh] md:h-full bg-white rounded-t-3xl md:rounded-none shadow-2xl md:shadow-xl border-t md:border-t-0 md:border-r border-slate-200 flex flex-col transition-transform duration-300 ease-in-out"
+    >
+      <!-- Tirador móvil + Cabecera del panel -->
+      <div class="bg-slate-900 text-white p-3.5 sm:p-4 rounded-t-3xl md:rounded-none shrink-0">
+        <!-- Indicador visual de drawer en móvil -->
+        <div class="w-10 h-1 bg-white/30 rounded-full mx-auto mb-2.5 md:hidden"></div>
+
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">
+                Mapa Oficial Excursión
+              </span>
+              <span class="text-[11px] text-amber-300 font-semibold">
+                <i class="fa-solid fa-star mr-0.5"></i>14 Paradas
+              </span>
+            </div>
+            <h1 class="text-base sm:text-lg font-extrabold leading-tight">
+              Itinerario Vigo: Día y Luces de Navidad
+            </h1>
+          </div>
+
+          <button
+            onclick="toggleSidebar(false)"
+            class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors shrink-0"
+            title="Minimizar panel para ver más mapa"
+            aria-label="Minimizar panel"
+          >
+            <i class="fa-solid fa-chevron-down md:hidden"></i>
+            <i class="fa-solid fa-chevron-left hidden md:inline"></i>
+          </button>
+        </div>
+
+        <!-- Botones de acción del mapa: Ajustar vista & Modo Tour Guiado -->
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button
+            onclick="fitAllBounds()"
+            class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all active:scale-95"
+          >
+            <i class="fa-solid fa-expand"></i>
+            <span>Ver todo el mapa</span>
+          </button>
+
+          <button
+            id="tourToggleBtn"
+            onclick="toggleGuidedTour()"
+            class="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow transition-all active:scale-95"
+          >
+            <span id="tourBtnLabel">▶️ Modo Tour Guiado</span>
+          </button>
+        </div>
+
+        <!-- Barra de control del Tour Guiado (visible al activarse) -->
+        <div
+          id="tourBanner"
+          class="hidden mt-2.5 bg-amber-500/20 border border-amber-400/40 rounded-xl p-2.5 flex items-center justify-between text-xs"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+            <span id="tourProgressText" class="font-bold text-amber-100 truncate">Parada 1 de 14</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              onclick="stepTour(-1)"
+              class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold"
+              title="Parada anterior"
+            >
+              <i class="fa-solid fa-backward-step"></i>
+            </button>
+            <button
+              id="tourPauseResumeBtn"
+              onclick="togglePauseTour()"
+              class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold"
+              title="Pausar / Reanudar avance automático"
+            >
+              <i id="tourPauseIcon" class="fa-solid fa-pause"></i>
+            </button>
+            <button
+              onclick="stepTour(1)"
+              class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold"
+              title="Siguiente parada"
+            >
+              <i class="fa-solid fa-forward-step"></i>
+            </button>
+            <button
+              onclick="stopGuidedTour()"
+              class="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold"
+              title="Salir del tour"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel de Capas y Filtros estilo Google My Maps -->
+      <div class="bg-slate-50 border-b border-slate-200 p-3 shrink-0">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <label for="layerSelect" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group text-slate-400"></i>
+            <span>Filtrar por franja horaria</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              id="toggleRoutesCheckbox"
+              checked
+              onchange="toggleAllPolylines(this.checked)"
+              class="rounded text-red-600 focus:ring-red-500 w-3.5 h-3.5 cursor-pointer"
+            />
+            <span>Líneas de ruta</span>
+          </label>
+        </div>
+
+        <!-- Selector rápido -->
+        <select
+          id="layerSelect"
+          onchange="filterBySelect(this.value)"
+          class="w-full bg-white border border-slate-300 text-slate-800 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500 mb-2 shadow-sm"
+        >
+          <option value="all">Todas las franjas (Día completo 08:30 - Noche)</option>
+          <option value="morning">Capa 1: Mañana (08:30 – 12:00)</option>
+          <option value="midday">Capa 2: Mediodía (12:00 – 15:30)</option>
+          <option value="afternoon">Capa 3: Tarde (15:30 – 18:00)</option>
+          <option value="night">Capa 4: Noche - Luces de Navidad (18:00+)</option>
+        </select>
+
+        <!-- Checkboxes individuales por capa -->
+        <div id="layerCheckboxesContainer" class="grid grid-cols-1 gap-1.5">
+          <!-- Generado dinámicamente por JS -->
+        </div>
+      </div>
+
+      <!-- Lista cronológica de paradas -->
+      <div id="stopsList" class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2.5 bg-slate-100/80">
+        <!-- Tarjetas de paradas generadas por JS -->
+      </div>
+
+      <!-- Pie del panel con recordatorio de reserva -->
+      <div class="bg-white border-t border-slate-200 px-3.5 py-2.5 text-[11px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+        <span id="visibleCountLabel" class="font-bold text-slate-800">14 paradas activas</span>
+        <a
+          href="./"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-red-700 hover:text-red-800 font-extrabold underline decoration-amber-400 decoration-2 underline-offset-2"
+        >
+          Ver próximas salidas en la App →
+        </a>
+      </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- ÁREA DEL MAPA INTERACTIVO                                             -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 h-full w-full relative z-0">
+      <div id="map" class="h-full w-full"></div>
+
+      <!-- Leyenda flotante en escritorio -->
+      <div class="hidden lg:flex flex-col gap-1.5 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-2xl shadow-lg p-3 fixed bottom-6 right-3 z-[999] text-xs">
+        <div class="font-extrabold text-slate-800 border-b border-slate-100 pb-1 mb-0.5 flex items-center gap-1.5">
+          <i class="fa-solid fa-route text-red-600"></i>
+          <span>Capas del Recorrido</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#2563eb] inline-block"></span>
+          <span class="text-slate-600 font-medium">Mañana (08:30 – 12:00)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#059669] inline-block"></span>
+          <span class="text-slate-600 font-medium">Mediodía (12:00 – 15:30)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#d97706] inline-block"></span>
+          <span class="text-slate-600 font-medium">Tarde (15:30 – 18:00)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#dc2626] inline-block"></span>
+          <span class="text-slate-600 font-medium">Noche: Luces Navidad (18:00+)</span>
+        </div>
+      </div>
+
+      <!-- Botón flotante inferior en móvil para abrir la App rápidamente -->
+      <div class="md:hidden fixed bottom-3 right-3 z-[999] flex flex-col gap-2">
+        <a
+          href="./"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="bg-red-700 hover:bg-red-800 text-white border-2 border-amber-400 font-extrabold text-xs px-3.5 py-2.5 rounded-full shadow-2xl flex items-center gap-1.5 active:scale-95"
+        >
+          <span>📲 App Yo Me Voy</span>
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL GUÍA RÁPIDA: AÑADIR APP A PANTALLA DE INICIO (IPHONE Y ANDROID)   -->
+  <!-- ======================================================================= -->
+  <div
+    id="pwaGuideModal"
+    class="hidden fixed inset-0 z-[2000] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+    onclick="if(event.target === this) togglePwaModal(false)"
+  >
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-fadeIn">
+      <div class="bg-gradient-to-r from-red-900 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold">
+            <i class="fa-solid fa-mobile-screen-button"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base">Instala la App en tu móvil</h3>
+            <p class="text-[11px] text-amber-200">Acceso directo sin ocupar memoria</p>
+          </div>
+        </div>
+        <button
+          onclick="togglePwaModal(false)"
+          class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-3.5 text-xs sm:text-sm text-slate-700">
+        <p class="text-slate-600 text-xs">
+          Guarda <strong>Yo Me Voy Excursiones</strong> como un icono en tu pantalla para ver próximas excursiones y reservar tu plaza en segundos:
+        </p>
+
+        <!-- Instrucciones Android -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+          <div class="font-extrabold text-emerald-900 flex items-center gap-1.5 mb-1">
+            <i class="fa-brands fa-android text-emerald-600 text-base"></i>
+            <span>En Android (Google Chrome):</span>
+          </div>
+          <ol class="list-decimal list-inside text-xs text-emerald-900/90 space-y-1">
+            <li>Abre el enlace de la App pulsando el botón inferior.</li>
+            <li>Toca el icono de los <strong>3 puntos (⋮)</strong> arriba a la derecha.</li>
+            <li>Selecciona <strong>"Añadir a pantalla de inicio"</strong> o <strong>"Instalar aplicación"</strong>.</li>
+          </ol>
+        </div>
+
+        <!-- Instrucciones iPhone -->
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3">
+          <div class="font-extrabold text-blue-900 flex items-center gap-1.5 mb-1">
+            <i class="fa-brands fa-apple text-blue-600 text-base"></i>
+            <span>En iPhone (Safari):</span>
+          </div>
+          <ol class="list-decimal list-inside text-xs text-blue-900/90 space-y-1">
+            <li>Abre el enlace de la App en <strong>Safari</strong>.</li>
+            <li>Pulsa el botón <strong>Compartir</strong> (<i class="fa-solid fa-arrow-up-from-bracket"></i>) en la barra inferior.</li>
+            <li>Desliza hacia abajo y pulsa <strong>"Añadir a pantalla de inicio"</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="pt-1 flex flex-col sm:flex-row gap-2">
+          <a
+            href="./"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl text-center shadow transition-all"
+          >
+            📲 Abrir App Yo Me Voy ahora
+          </a>
+          <button
+            onclick="togglePwaModal(false)"
+            class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-3 px-4 rounded-xl transition-colors"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- LÓGICA JAVASCRIPT DEL MAPA INTERACTIVO Y TOUR GUIADO                    -->
+  <!-- ======================================================================= -->
+  <script>
+    // 1. Configuración de Capas por Franja Horaria
+    const LAYERS_CONFIG = {
+      morning: {
+        id: 'morning',
+        title: 'Capa 1: Mañana (08:30 – 12:00)',
+        shortTitle: 'Mañana (08:30 – 12:00)',
+        color: '#2563eb', // Azul
+        badgeBg: 'bg-blue-50 text-blue-800 border-blue-200',
+        visible: true
+      },
+      midday: {
+        id: 'midday',
+        title: 'Capa 2: Mediodía (12:00 – 15:30)',
+        shortTitle: 'Mediodía (12:00 – 15:30)',
+        color: '#059669', // Esmeralda
+        badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        visible: true
+      },
+      afternoon: {
+        id: 'afternoon',
+        title: 'Capa 3: Tarde (15:30 – 18:00)',
+        shortTitle: 'Tarde (15:30 – 18:00)',
+        color: '#d97706', // Ámbar
+        badgeBg: 'bg-amber-50 text-amber-800 border-amber-200',
+        visible: true
+      },
+      night: {
+        id: 'night',
+        title: 'Capa 4: Noche - Luces de Navidad (18:00+)',
+        shortTitle: 'Noche: Luces Navidad (18:00+)',
+        color: '#dc2626', // Rojo navideño
+        badgeBg: 'bg-red-50 text-red-800 border-red-200',
+        visible: true
+      }
+    };
+
+    // 2. Listado completo de las 14 Paradas con coordenadas y detalles
+    const ITINERARY_STOPS = [
+      // CAPA 1: MAÑANA
+      {
+        number: 1,
+        layer: 'morning',
+        time: '08:30',
+        name: 'Estación Vialia Vigo / Punto de llegada',
+        category: 'Llegada del Autocar',
+        icon: 'fa-bus',
+        coords: [42.2356, -8.7115],
+        description: 'Llegada del autocar y primer café/desayuno en la gran plaza-mirador con vistas privilegiadas hacia la ría de Vigo.',
+        tip: 'Fíjate bien en este punto de referencia: a pocos metros terminarás la ruta nocturna junto a la noria y el mercadillo.'
+      },
+      {
+        number: 2,
+        layer: 'morning',
+        time: '09:15',
+        name: 'Puerto Deportivo de Vigo',
+        category: 'Paseo Marítimo',
+        icon: 'fa-anchor',
+        coords: [42.2408, -8.7245],
+        description: 'Paseo marítimo tranquilo frente a la ría y vistas despejadas a las Islas Cíes en un ambiente marinero muy relajado a primera hora.',
+        tip: 'Aprovecha la luz de la mañana para hacer fotos junto al muelle y los jardines de Montero Ríos.'
+      },
+      {
+        number: 3,
+        layer: 'morning',
+        time: '10:15',
+        name: 'Monte O Castro',
+        category: 'Mirador 360º y Fortaleza',
+        icon: 'fa-fort-awesome',
+        coords: [42.2321, -8.7265],
+        description: 'Fortaleza, jardines y el mejor mirador panorámico 360º de Vigo, donde se asentaron los primeros pobladores castreños de la ciudad.',
+        tip: 'Puedes ahorrar esfuerzo en la subida utilizando las rampas y escaleras mecánicas urbanas de la zona de Gran Vía.'
+      },
+      {
+        number: 4,
+        layer: 'morning',
+        time: '11:30',
+        name: 'Paseo de Alfonso XII - El Olivo',
+        category: 'Mirador Histórico',
+        icon: 'fa-tree',
+        coords: [42.2368, -8.7262],
+        description: 'Mirador histórico con el olivo centenario símbolo de la ciudad que figura en el escudo oficial de Vigo.',
+        tip: 'Desde este balcón sobre la ría tienes bajada directa hacia las callejuelas del Casco Vello.'
+      },
+
+      // CAPA 2: MEDIODÍA
+      {
+        number: 5,
+        layer: 'midday',
+        time: '12:00',
+        name: 'Casco Vello de Vigo',
+        category: 'Casco Histórico',
+        icon: 'fa-landmark',
+        coords: [42.2385, -8.7255],
+        description: 'Callejuelas empedradas, plazas con soportales (como Praza da Constitución) y auténtico ambiente gallego al mediodía.',
+        tip: 'Recorre la Rúa dos Cesteiros para ver talleres artesanales y tabernas históricas de piedra.'
+      },
+      {
+        number: 6,
+        layer: 'midday',
+        time: '12:30',
+        name: 'Concatedral - Basílica de Santa María',
+        category: 'Patrimonio Cultural',
+        icon: 'fa-church',
+        coords: [42.2383, -8.7267],
+        description: 'Templo neoclásico en el corazón del casco histórico, conocido popularmente como "La Colegiata".',
+        tip: 'Importante: entra a visitarla antes de las 13:00 h, momento en el que cierra su turno de mañana.'
+      },
+      {
+        number: 7,
+        layer: 'midday',
+        time: '13:30',
+        name: 'Mercado de la Piedra y Calle de las Ostras',
+        category: 'Comida y Gastronomía',
+        icon: 'fa-utensils',
+        coords: [42.2392, -8.7248],
+        description: 'Degustación de ostras frescas de la ría abiertas al momento por las ostreras tradicionales, acompañadas de pulpo á feira y marisco.',
+        tip: 'Compra una docena de ostras directamente en los puestos de piedra y disfrútalas en las mesas de enfrente con un buen albariño.'
+      },
+
+      // CAPA 3: TARDE
+      {
+        number: 8,
+        layer: 'afternoon',
+        time: '15:30',
+        name: 'Museo MARCO',
+        category: 'Opción Cultura (Centro)',
+        icon: 'fa-building-columns',
+        coords: [42.2358, -8.7186],
+        description: 'Antigua cárcel rehabilitada de arquitectura panóptica con exposiciones contemporáneas gratuitas en plena calle peatonal.',
+        tip: 'Su horario de tarde comienza a las 17:00 h (martes a sábado). Ideal si prefieres quedarte por el centro antes del encendido.'
+      },
+      {
+        number: 9,
+        layer: 'afternoon',
+        time: '16:30',
+        name: 'Playa de Samil',
+        category: 'Opción Costa y Atardecer',
+        icon: 'fa-umbrella-beach',
+        coords: [42.2089, -8.7745],
+        description: 'Opción costa: extenso paseo marítimo junto al Atlántico y atardecer inolvidable frente a las Islas Cíes.',
+        tip: 'Si optas por bajar a Samil en bus urbano (líneas C3 o L15), calcula regresar sobre las 17:30 h para llegar puntual a las luces.'
+      },
+
+      // CAPA 4: NOCHE - LUCES DE NAVIDAD
+      {
+        number: 10,
+        layer: 'night',
+        time: '18:00',
+        name: 'Praza Porta do Sol - Árbol Gigante',
+        category: 'Luces Navidad • Encendido',
+        icon: 'fa-star',
+        coords: [42.2381, -8.7224],
+        description: 'Encendido oficial y espectáculo sincronizado de luz y música bajo el árbol gigante transitable y su bosque luminoso.',
+        tip: 'Llega unos 10 minutos antes de las 18:00 h para coger buen sitio en la plaza y vivir la cuenta atrás.'
+      },
+      {
+        number: 11,
+        layer: 'night',
+        time: '18:45',
+        name: 'Rúa do Príncipe',
+        category: 'Luces Navidad • Paseo Comercial',
+        icon: 'fa-gifts',
+        coords: [42.2365, -8.7198],
+        description: 'Gran arteria comercial peatonal iluminada con techos de luz, arcos brillantes y figuras navideñas gigantes.',
+        tip: 'Disfruta del ambiente festivo caminando hacia el cruce con Urzáiz.'
+      },
+      {
+        number: 12,
+        layer: 'night',
+        time: '19:15',
+        name: 'La Farola de Urzáiz - Bola Gigante',
+        category: 'Luces Navidad • Icono',
+        icon: 'fa-bahai',
+        coords: [42.2353, -8.7176],
+        description: 'La famosa esfera luminosa transitable situada en el cruce principal junto a la histórica Farola de Urzáiz.',
+        tip: 'Puedes atravesar el interior de la bola gigante para hacer una de las fotos más típicas de la Navidad de Vigo.'
+      },
+      {
+        number: 13,
+        layer: 'night',
+        time: '19:45',
+        name: 'Rúa Policarpo Sanz',
+        category: 'Luces Navidad • Eje Temático',
+        icon: 'fa-sleigh',
+        coords: [42.2376, -8.7205],
+        description: 'Espectacular avenida repleta de túneles luminosos transitables, bosque navideño, la Casa de Papá Noel y photocalls.',
+        tip: 'Recorre ambos lados de la calle porque cada tramo cuenta con figuras iluminadas diferentes.'
+      },
+      {
+        number: 14,
+        layer: 'night',
+        time: '20:30',
+        name: 'Alameda Plaza de Compostela, Cíes Market y Noria Gigante',
+        category: 'Mercadillo, Noria y Cierre',
+        icon: 'fa-ferris-wheel',
+        coords: [42.2396, -8.7212],
+        description: 'Mercadillo navideño con decenas de casetas de madera y puestos gastronómicos, noria gigante iluminada y cierre de ruta.',
+        tip: 'Perfecto para cenar algo caliente en los puestos del Cíes Market antes de regresar al punto de encuentro del autocar.'
+      }
+    ];
+
+    // 3. Inicialización del Mapa Leaflet
+    const map = L.map('map', {
+      zoomControl: false
+    }).setView([42.2368, -8.7225], 15);
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Mapa base estilo Carto Voyager (limpio y similar a Google Maps)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(map);
+
+    const markersByNumber = {};
+    const layerGroups = {};
+    const polylinesByLayer = {};
+    let showRoutes = true;
+    let activeStopNumber = null;
+
+    // Variables del Modo Tour Guiado
+    let tourInterval = null;
+    let tourIndex = 0;
+    let isTourPaused = false;
+
+    Object.keys(LAYERS_CONFIG).forEach(layerId => {
+      layerGroups[layerId] = L.layerGroup().addTo(map);
+    });
+
+    // Crear marcador personalizado numerado
+    function createMyMapsIcon(number, color, isActive = false) {
+      return L.divIcon({
+        className: 'custom-mymaps-pin',
+        html: `
+          <div class="mymaps-pin ${isActive ? 'active-pin' : ''}" style="background-color: ${color};">
+            <span class="mymaps-pin-inner">${number}</span>
+          </div>
+        `,
+        iconSize: [34, 34],
+        iconAnchor: [17, 34],
+        popupAnchor: [0, -34]
+      });
+    }
+
+    // Construir Popup Enriquecido de cada parada
+    function buildPopupHTML(stop) {
+      const layerCfg = LAYERS_CONFIG[stop.layer];
+      const hasPrev = stop.number > 1;
+      const hasNext = stop.number < ITINERARY_STOPS.length;
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.coords[0]},${stop.coords[1]}`;
+
+      return `
+        <div class="bg-white text-slate-800">
+          <!-- Cabecera con color de capa -->
+          <div style="background-color: ${layerCfg.color};" class="text-white px-4 py-3 pr-8">
+            <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider opacity-95 mb-0.5">
+              <span>Parada #${stop.number}</span>
+              <span>•</span>
+              <span><i class="fa-regular fa-clock mr-1"></i>${stop.time} h</span>
+            </div>
+            <h3 class="font-extrabold text-sm leading-snug">${stop.name}</h3>
+          </div>
+
+          <!-- Contenido del popup -->
+          <div class="p-3.5 space-y-2.5 text-xs">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold border ${layerCfg.badgeBg}">
+              <i class="fa-solid ${stop.icon}"></i>
+              <span>${stop.category}</span>
+            </div>
+
+            <p class="text-slate-600 leading-relaxed">
+              ${stop.description}
+            </p>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-700">
+              <strong class="text-slate-900"><i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i>Consejo:</strong>
+              ${stop.tip}
+            </div>
+
+            <!-- Enlace Cómo llegar en Google Maps -->
+            <a
+              href="${gmapsUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <i class="fa-solid fa-diamond-turn-right"></i>
+              <span>Cómo llegar en Google Maps</span>
+            </a>
+
+            <!-- Botón de conversión a la App Yo Me Voy -->
+            <a
+              href="./"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all"
+            >
+              <span>🎟️ Reservar próximas salidas en la App</span>
+            </a>
+
+            <!-- Navegación Anterior / Siguiente -->
+            <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                onclick="navigateToStop(${stop.number - 1})"
+                ${!hasPrev ? 'disabled' : ''}
+                class="flex-1 py-1.5 px-2.5 rounded-lg font-bold flex items-center justify-center gap-1 transition-colors ${
+                  hasPrev
+                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer'
+                    : 'bg-slate-50 text-slate-300 cursor-not-allowed'
+                }"
+              >
+                <span>← Anterior</span>
+              </button>
+
+              <button
+                onclick="navigateToStop(${stop.number + 1})"
+                ${!hasNext ? 'disabled' : ''}
+                class="flex-1 py-1.5 px-2.5 rounded-lg font-bold flex items-center justify-center gap-1 transition-colors ${
+                  hasNext
+                    ? 'text-white shadow-sm cursor-pointer hover:opacity-90'
+                    : 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                }"
+                style="${hasNext ? `background-color: ${layerCfg.color};` : ''}"
+              >
+                <span>Siguiente →</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Inicializar marcadores y polilíneas
+    function initMapElements() {
+      ITINERARY_STOPS.forEach(stop => {
+        const layerCfg = LAYERS_CONFIG[stop.layer];
+        const marker = L.marker(stop.coords, {
+          icon: createMyMapsIcon(stop.number, layerCfg.color, false)
+        });
+
+        marker.bindPopup(buildPopupHTML(stop), {
+          maxWidth: 330,
+          autoPanPadding: [25, 25]
+        });
+
+        marker.on('click', () => {
+          highlightStopInSidebar(stop.number, false);
+        });
+
+        marker.addTo(layerGroups[stop.layer]);
+        markersByNumber[stop.number] = marker;
+      });
+
+      // Polilíneas conectando cronológicamente las paradas de cada capa
+      Object.keys(LAYERS_CONFIG).forEach(layerId => {
+        const layerCfg = LAYERS_CONFIG[layerId];
+        const layerStops = ITINERARY_STOPS.filter(s => s.layer === layerId);
+        const latlngs = layerStops.map(s => s.coords);
+
+        if (latlngs.length > 1) {
+          const polyline = L.polyline(latlngs, {
+            color: layerCfg.color,
+            weight: 4.5,
+            opacity: 0.85,
+            dashArray: layerId === 'afternoon' ? '8, 8' : null,
+            lineJoin: 'round'
+          });
+
+          polylinesByLayer[layerId] = polyline;
+          if (showRoutes && layerCfg.visible) {
+            polyline.addTo(layerGroups[layerId]);
+          }
+        }
+      });
+    }
+
+    // Renderizar checkboxes de capas en la barra lateral
+    function renderLayerCheckboxes() {
+      const container = document.getElementById('layerCheckboxesContainer');
+      container.innerHTML = '';
+
+      Object.values(LAYERS_CONFIG).forEach(layer => {
+        const count = ITINERARY_STOPS.filter(s => s.layer === layer.id).length;
+        const row = document.createElement('label');
+        row.className =
+          'flex items-center justify-between bg-white hover:bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 cursor-pointer transition-colors select-none';
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <input
+              type="checkbox"
+              data-layer-checkbox="${layer.id}"
+              ${layer.visible ? 'checked' : ''}
+              onchange="toggleLayerVisibility('${layer.id}', this.checked)"
+              class="rounded focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+              style="accent-color: ${layer.color};"
+            />
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${layer.color};"></span>
+            <span class="text-xs font-semibold text-slate-700 truncate">${layer.shortTitle}</span>
+          </div>
+          <span class="text-[10px] font-bold text-slate-400 ml-2 shrink-0">${count} paradas</span>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    // Renderizar tarjetas de paradas en la barra lateral
+    function renderStopsList() {
+      const listContainer = document.getElementById('stopsList');
+      listContainer.innerHTML = '';
+
+      const visibleStops = ITINERARY_STOPS.filter(stop => LAYERS_CONFIG[stop.layer].visible);
+      document.getElementById('visibleCountLabel').textContent =
+        `${visibleStops.length} parada${visibleStops.length === 1 ? '' : 's'} activa${visibleStops.length === 1 ? '' : 's'}`;
+
+      if (visibleStops.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-8 px-4 bg-white rounded-2xl border border-dashed border-slate-300">
+            <i class="fa-solid fa-layer-group text-3xl text-slate-300 mb-2"></i>
+            <p class="text-sm font-bold text-slate-700">No hay capas activas</p>
+            <p class="text-xs text-slate-500 mt-1">Marca al menos una franja horaria arriba para mostrar las paradas en el mapa.</p>
+          </div>
+        `;
+        return;
+      }
+
+      let currentLayerRendered = null;
+
+      visibleStops.forEach(stop => {
+        const layerCfg = LAYERS_CONFIG[stop.layer];
+
+        if (currentLayerRendered !== stop.layer) {
+          currentLayerRendered = stop.layer;
+          const sectionHeader = document.createElement('div');
+          sectionHeader.className = 'pt-1 pb-0.5 flex items-center gap-2';
+          sectionHeader.innerHTML = `
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${layerCfg.color};"></span>
+            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">${layerCfg.title}</h2>
+          `;
+          listContainer.appendChild(sectionHeader);
+        }
+
+        const isSelected = activeStopNumber === stop.number;
+        const card = document.createElement('div');
+        card.id = `stop-card-${stop.number}`;
+        card.className = `bg-white rounded-2xl border transition-all duration-200 p-3 shadow-sm hover:shadow-md cursor-pointer ${
+          isSelected ? 'border-red-500 ring-2 ring-red-500/20 bg-red-50/15' : 'border-slate-200 hover:border-slate-300'
+        }`;
+
+        card.onclick = (e) => {
+          if (e.target.closest('button') || e.target.closest('a')) return;
+          focusStop(stop.number);
+        };
+
+        card.innerHTML = `
+          <div class="flex items-start gap-2.5">
+            <div
+              class="w-7 h-7 rounded-full text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-sm"
+              style="background-color: ${layerCfg.color};"
+            >
+              ${stop.number}
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                  <i class="fa-regular fa-clock mr-1 text-slate-500"></i>${stop.time} h
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${layerCfg.badgeBg}">
+                  <i class="fa-solid ${stop.icon} mr-1"></i>${stop.category}
+                </span>
+              </div>
+
+              <h3 class="text-sm font-extrabold text-slate-900 leading-snug mb-1">
+                ${stop.name}
+              </h3>
+
+              <p class="text-xs text-slate-600 leading-relaxed mb-2">
+                ${stop.description}
+              </p>
+
+              <div class="flex items-center gap-2">
+                <button
+                  onclick="focusStop(${stop.number})"
+                  class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 bg-slate-900 hover:bg-slate-800 text-white"
+                >
+                  <i class="fa-solid fa-location-crosshairs"></i>
+                  <span>Ver en mapa</span>
+                </button>
+                <a
+                  href="https://www.google.com/maps/dir/?api=1&destination=${stop.coords[0]},${stop.coords[1]}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="py-1.5 px-2.5 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors"
+                  title="Abrir ruta en Google Maps"
+                >
+                  <i class="fa-solid fa-diamond-turn-right"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        listContainer.appendChild(card);
+      });
+    }
+
+    // Control de visibilidad de capas
+    function toggleLayerVisibility(layerId, isVisible) {
+      LAYERS_CONFIG[layerId].visible = isVisible;
+
+      if (isVisible) {
+        layerGroups[layerId].addTo(map);
+        if (showRoutes && polylinesByLayer[layerId]) {
+          polylinesByLayer[layerId].addTo(layerGroups[layerId]);
+        }
+      } else {
+        map.removeLayer(layerGroups[layerId]);
+      }
+
+      syncSelectWithCheckboxes();
+      renderStopsList();
+    }
+
+    function filterBySelect(selectedValue) {
+      Object.keys(LAYERS_CONFIG).forEach(layerId => {
+        const shouldShow = selectedValue === 'all' || selectedValue === layerId;
+        LAYERS_CONFIG[layerId].visible = shouldShow;
+
+        const cb = document.querySelector(`input[data-layer-checkbox="${layerId}"]`);
+        if (cb) cb.checked = shouldShow;
+
+        if (shouldShow) {
+          layerGroups[layerId].addTo(map);
+          if (showRoutes && polylinesByLayer[layerId]) {
+            polylinesByLayer[layerId].addTo(layerGroups[layerId]);
+          }
+        } else {
+          map.removeLayer(layerGroups[layerId]);
+        }
+      });
+
+      renderStopsList();
+      fitVisibleBounds();
+    }
+
+    function syncSelectWithCheckboxes() {
+      const visibleIds = Object.keys(LAYERS_CONFIG).filter(id => LAYERS_CONFIG[id].visible);
+      const selectEl = document.getElementById('layerSelect');
+
+      if (visibleIds.length === Object.keys(LAYERS_CONFIG).length) {
+        selectEl.value = 'all';
+      } else if (visibleIds.length === 1) {
+        selectEl.value = visibleIds[0];
+      }
+    }
+
+    function toggleAllPolylines(checked) {
+      showRoutes = checked;
+      Object.keys(polylinesByLayer).forEach(layerId => {
+        const poly = polylinesByLayer[layerId];
+        if (!poly) return;
+        if (showRoutes && LAYERS_CONFIG[layerId].visible) {
+          poly.addTo(layerGroups[layerId]);
+        } else {
+          layerGroups[layerId].removeLayer(poly);
+        }
+      });
+    }
+
+    // Enfocar una parada específica
+    function focusStop(stopNumber, closeMobileDrawer = true) {
+      const stop = ITINERARY_STOPS.find(s => s.number === stopNumber);
+      if (!stop) return;
+
+      if (!LAYERS_CONFIG[stop.layer].visible) {
+        toggleLayerVisibility(stop.layer, true);
+        const cb = document.querySelector(`input[data-layer-checkbox="${stop.layer}"]`);
+        if (cb) cb.checked = true;
+      }
+
+      if (closeMobileDrawer && window.innerWidth < 768) {
+        toggleSidebar(false);
+      }
+
+      highlightStopInSidebar(stopNumber, true);
+
+      const marker = markersByNumber[stopNumber];
+      map.flyTo(stop.coords, 16, {
+        duration: 0.9
+      });
+
+      setTimeout(() => {
+        marker.openPopup();
+      }, 360);
+    }
+
+    function navigateToStop(targetNumber) {
+      if (targetNumber < 1 || targetNumber > ITINERARY_STOPS.length) return;
+      if (tourInterval) {
+        tourIndex = targetNumber - 1;
+        updateTourBanner();
+      }
+      focusStop(targetNumber, false);
+    }
+
+    function highlightStopInSidebar(stopNumber, scrollIntoView = true) {
+      if (activeStopNumber && markersByNumber[activeStopNumber]) {
+        const prevStop = ITINERARY_STOPS.find(s => s.number === activeStopNumber);
+        if (prevStop) {
+          markersByNumber[activeStopNumber].setIcon(
+            createMyMapsIcon(prevStop.number, LAYERS_CONFIG[prevStop.layer].color, false)
+          );
+        }
+      }
+
+      activeStopNumber = stopNumber;
+
+      const currStop = ITINERARY_STOPS.find(s => s.number === stopNumber);
+      if (currStop && markersByNumber[stopNumber]) {
+        markersByNumber[stopNumber].setIcon(
+          createMyMapsIcon(currStop.number, LAYERS_CONFIG[currStop.layer].color, true)
+        );
+      }
+
+      renderStopsList();
+
+      if (scrollIntoView) {
+        const cardEl = document.getElementById(`stop-card-${stopNumber}`);
+        if (cardEl) {
+          cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    }
+
+    function fitVisibleBounds() {
+      const visibleStops = ITINERARY_STOPS.filter(s => LAYERS_CONFIG[s.layer].visible);
+      if (visibleStops.length === 0) return;
+
+      const bounds = L.latLngBounds(visibleStops.map(s => s.coords));
+      map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
+    }
+
+    function fitAllBounds() {
+      stopGuidedTour();
+      filterBySelect('all');
+      const bounds = L.latLngBounds(ITINERARY_STOPS.map(s => s.coords));
+      map.fitBounds(bounds, { padding: [45, 45] });
+    }
+
+    // Colapsar / expandir panel lateral o drawer móvil
+    function toggleSidebar(show) {
+      const sidebar = document.getElementById('sidebar');
+      const openBtn = document.getElementById('openSidebarBtn');
+
+      if (show) {
+        sidebar.classList.remove('translate-y-full', 'md:translate-y-0', 'md:-translate-x-full', 'md:hidden');
+        openBtn.classList.add('hidden');
+      } else {
+        sidebar.classList.add('translate-y-full', 'md:translate-y-0', 'md:-translate-x-full', 'md:hidden');
+        openBtn.classList.remove('hidden');
+      }
+
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 310);
+    }
+
+    // Modal Guía PWA
+    function togglePwaModal(show) {
+      const modal = document.getElementById('pwaGuideModal');
+      if (show) {
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    // Modo Tour Guiado con Play / Pausa y Paso a Paso
+    function toggleGuidedTour() {
+      if (tourInterval || isTourPaused) {
+        stopGuidedTour();
+      } else {
+        startGuidedTour();
+      }
+    }
+
+    function startGuidedTour() {
+      filterBySelect('all');
+      isTourPaused = false;
+      tourIndex = activeStopNumber ? activeStopNumber - 1 : 0;
+
+      const tourBtn = document.getElementById('tourToggleBtn');
+      const tourBtnLabel = document.getElementById('tourBtnLabel');
+      const tourBanner = document.getElementById('tourBanner');
+      const pauseIcon = document.getElementById('tourPauseIcon');
+
+      tourBtn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'text-slate-950');
+      tourBtn.classList.add('bg-red-600', 'hover:bg-red-500', 'text-white');
+      tourBtnLabel.textContent = '⏹️ Detener Tour';
+      tourBanner.classList.remove('hidden');
+      pauseIcon.className = 'fa-solid fa-pause';
+
+      executeTourStep();
+
+      tourInterval = setInterval(() => {
+        if (!isTourPaused) {
+          tourIndex = (tourIndex + 1) % ITINERARY_STOPS.length;
+          executeTourStep();
+        }
+      }, 4800);
+    }
+
+    function togglePauseTour() {
+      isTourPaused = !isTourPaused;
+      const pauseIcon = document.getElementById('tourPauseIcon');
+      pauseIcon.className = isTourPaused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+      updateTourBanner();
+    }
+
+    function executeTourStep() {
+      const stop = ITINERARY_STOPS[tourIndex];
+      updateTourBanner();
+      focusStop(stop.number, window.innerWidth < 768);
+    }
+
+    function stepTour(delta) {
+      tourIndex = (tourIndex + delta + ITINERARY_STOPS.length) % ITINERARY_STOPS.length;
+      executeTourStep();
+    }
+
+    function updateTourBanner() {
+      const stop = ITINERARY_STOPS[tourIndex];
+      const statusSuffix = isTourPaused ? ' (En pausa)' : '';
+      document.getElementById('tourProgressText').textContent =
+        `Parada ${stop.number} de ${ITINERARY_STOPS.length} • ${stop.time} h${statusSuffix}`;
+    }
+
+    function stopGuidedTour() {
+      if (tourInterval) {
+        clearInterval(tourInterval);
+        tourInterval = null;
+      }
+      isTourPaused = false;
+
+      const tourBtn = document.getElementById('tourToggleBtn');
+      const tourBtnLabel = document.getElementById('tourBtnLabel');
+      const tourBanner = document.getElementById('tourBanner');
+
+      tourBtn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'text-slate-950');
+      tourBtn.classList.remove('bg-red-600', 'hover:bg-red-500', 'text-white');
+      tourBtnLabel.textContent = '▶️ Modo Tour Guiado';
+      tourBanner.classList.add('hidden');
+    }
+
+    // Arranque al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      initMapElements();
+      renderLayerCheckboxes();
+      renderStopsList();
+      fitVisibleBounds();
+    });
+  </script>
+<a class="ymv-back" href="./">‹ Volver a la app</a>
+</body>
+</html>
